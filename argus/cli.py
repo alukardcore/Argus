@@ -12,6 +12,7 @@ def _show(res):
         print("\n  Route (oldest first):")
         for i, h in enumerate(res.data["route"], 1):
             print(f"   {i}. {h['from'] or '?'} -> {h['by'] or '?'} {h['ips']}" + (f"  +{h['delay_s']}s" if h['delay_s'] is not None else ""))
+    for o in res.data.get("open", []): print(f"   open {o['port']:<6}{o['service']:<14}{o['banner']}")
     print("\n  Findings:")
     for f in res.findings: print(f"   [{f.severity:6}] {f.title}" + (f" - {f.detail}" if f.detail else ""))
     if not res.findings: print("   none")
@@ -30,6 +31,7 @@ def main(argv=None):
     x = h.add_parser("identify"); x.add_argument("hash")
     u = grp("uptime", "Uptime Eye: HTTP/TLS/header check").add_parser("check"); u.add_argument("url"); u.add_argument("--json", action="store_true")
     t = grp("target", "Scope Guard: authorized targets"); t.add_parser("add").add_argument("host"); t.add_parser("list")
+    x = grp("net", "Net Eye: port scanner").add_parser("scan"); x.add_argument("host"); x.add_argument("--ports", default="top", help="top | 1-1024 | 22,80,443"); x.add_argument("--concurrency", type=int, default=100); x.add_argument("--timeout", type=float, default=1.0); x.add_argument("--json", action="store_true")
     grp("audit", "Tamper-evident audit log").add_parser("verify")
     sub.add_parser("serve", help="start the local web GUI").add_argument("--port", type=int, default=8787)
     a = p.parse_args(argv)
@@ -42,6 +44,10 @@ def main(argv=None):
             return 0 if res.score < 30 else 1
         if a.eye == "uptime":
             from argus.eyes.uptime import check; res = check(a.url)
+            print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
+            return 0 if res.score < 30 else 1
+        if a.eye == "net":
+            from argus.eyes.net import scan; res = scan(a.host, a.ports, a.concurrency, a.timeout)
             print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
             return 0 if res.score < 30 else 1
         if a.eye == "target":
@@ -68,7 +74,7 @@ def main(argv=None):
         return 0
     except PermissionError as e:
         print(f"Refused: {e}", file=sys.stderr); return 2
-    except (FileNotFoundError, NotADirectoryError) as e:
+    except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as e:
         print(f"Error: {e}", file=sys.stderr); return 2
 
 if __name__ == "__main__":

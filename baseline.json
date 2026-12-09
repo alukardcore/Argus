@@ -1,0 +1,66 @@
+{
+ "root": "C:\\Users\\lmchedlidze\\Documents\\GitHub\\Argus\\argus",
+ "algo": "sha256",
+ "files": {
+  "cli.py": {
+   "hash": "0fbd2f6e52415be566f3123ce2bc9cebdacc73d45696d427921964b127f0ef26",
+   "size": 5013
+  },
+  "__init__.py": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "api\\server.py": {
+   "hash": "0fbd18d0070780f7b5ded23c91e821b58a9c1ffca45fcfbe082d3587fb869059",
+   "size": 5819
+  },
+  "api\\__init__.py": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "core\\audit.py": {
+   "hash": "831902529df0d971134f7f8f2f42f6a7bb25eddf7941469810829d7f1d181c1b",
+   "size": 976
+  },
+  "core\\result.py": {
+   "hash": "3dcc1211993dca7994fc2105bd77ff39f2757f6612db86ec512706c078a7d2c7",
+   "size": 1065
+  },
+  "core\\scope.py": {
+   "hash": "55d0cf6412a3316ab9ad98f4341d5f5f7feb63d8f207fa1dc32bd6c183205583",
+   "size": 822
+  },
+  "core\\store.py": {
+   "hash": "430c3e162de47824b0745228db6f29e4ebfd77dd115867d60908707d38cd9f84",
+   "size": 174
+  },
+  "core\\__init__.py": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "eyes\\__init__.py": {
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "eyes\\hash\\hasheye.py": {
+   "hash": "6c2002d2872d5f273cc8c42caa3376cbe7ad11ffba4fd937ae35c377aa50bc09",
+   "size": 2115
+  },
+  "eyes\\hash\\__init__.py": {
+   "hash": "25de9b64547124309d9673988902ae42b0841df9e1c0aca8e5ee863cb8e95970",
+   "size": 24
+  },
+  "eyes\\mail\\analyzer.py": {
+   "hash": "c61e1195f9847a2957c3f02ef658d43f3bdebb3b600a1cc0e06f68c0f59c72ca",
+   "size": 6247
+  },
+  "eyes\\mail\\__init__.py": {
+   "hash": "c8a14db92af5f624fd08912141cb577dc65ac9521f4d08b4941db599123d3153",
+   "size": 31
+  },
+  "eyes\\uptime\\__init__.py": {
+   "hash": "36fb35544ad1dbc7daec0f526fc5dfe731c3609080c43ce8ffe5400ab307a063",
+   "size": 3218
+  }
+ }
+}
