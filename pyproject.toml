@@ -1,0 +1,12 @@
+[project]
+name = "argus-sec"
+version = "0.2.0"
+description = "Argus: a hundred eyes on everything you own."
+requires-python = ">=3.10"
+dependencies = []
+[project.optional-dependencies]
+web = ["fastapi>=0.110", "uvicorn>=0.29"]
+[project.scripts]
+argus = "argus.cli:main"
+[tool.setuptools.packages.find]
+include = ["argus*"]
