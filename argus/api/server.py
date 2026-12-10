@@ -73,6 +73,20 @@ async def net(request: Request):
 async def secrets_api(request: Request):
     need(request); return (await call(secrets_scan, (await request.json())["path"])).to_dict()
 
+RUN = {}
+def _runners():
+    if not RUN:
+        from argus.eyes.web import scan as w; from argus.eyes.cert import check as c, inventory as i
+        from argus.eyes.logs import analyze as l; from argus.eyes.config import audit_file as f; from argus.eyes.jwt import inspect as j
+        RUN.update(web=w, cert=c, cert_inventory=i, logs=l, config=f, jwt=j)
+    return RUN
+
+@app.post("/api/run")
+async def run_eye(request: Request):
+    need(request); b = await request.json(); fn = _runners().get(b.get("eye"))
+    if not fn: raise HTTPException(400, "Unknown tool")
+    return (await call(fn, *b.get("args", []))).to_dict()
+
 @app.post("/api/targets")
 async def targets_add(request: Request):
     need(request); b = await request.json()
@@ -127,6 +141,11 @@ const TABS={
   {n:"Verify a folder against a baseline",f:[["dir","Folder path"],["b","Baseline JSON path (from argus hash baseline)"]],go:v=>api("/api/hash/verify",{dir:v.dir,baseline:v.b})}]},
  uptime:{t:"Uptime Eye",a:[{n:"Check a site you own",f:[["url","https://yourdomain.com"]],go:v=>api("/api/uptime/check",{url:v.url})}]},
  net:{t:"Net Eye",a:[{n:"Scan ports (TCP connect, detection only)",f:[["host","Host (must be authorized first)"],["ports","Ports: top, 1-1024, or 22,80,443"]],go:v=>api("/api/net/scan",{host:v.host,ports:v.ports||"top"})}]},
+ web:{t:"Web Eye",a:[{n:"Audit a site you own",f:[["u","https://yourdomain.com"]],go:v=>api("/api/run",{eye:"web",args:[v.u]})}]},
+ cert:{t:"Cert Eye",a:[{n:"Inspect a certificate",f:[["h","Host (authorized)"]],go:v=>api("/api/run",{eye:"cert",args:[v.h]})},{n:"Inventory of all authorized targets",f:[],go:()=>api("/api/run",{eye:"cert_inventory",args:[]})}]},
+ logs:{t:"Log Eye",a:[{n:"Analyze an SSH or web access log",f:[["p","Log file path"]],go:v=>api("/api/run",{eye:"logs",args:[v.p]})}]},
+ config:{t:"Config Eye",a:[{n:"Audit sshd_config or nginx.conf",f:[["p","Config file path"]],go:v=>api("/api/run",{eye:"config",args:[v.p]})}]},
+ jwt:{t:"JWT Eye",a:[{n:"Inspect a token (signature not verified)",f:[["t","Paste token","area"]],go:v=>api("/api/run",{eye:"jwt",args:[v.t]})}]},
  secrets:{t:"Secret Eye",a:[{n:"Scan a folder for leaked secrets (values are redacted)",f:[["path","Folder path"]],go:v=>api("/api/secrets/scan",{path:v.path})}]},
  scope:{t:"Scope Guard",a:[{n:"Authorize a target",f:[["host","Domain or IP you own"],["ok","I own this or have written permission","check"]],go:v=>api("/api/targets",{host:v.host,confirm:v.ok})},{n:"List authorized targets",f:[],go:()=>api("/api/targets/list",{})}]}};
 function line(x){return x&&typeof x==="object"?Object.values(x).filter(v=>v!==null&&v!=="").map(v=>Array.isArray(v)?v.join(","):v).join("  ·  "):String(x)}

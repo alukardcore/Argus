@@ -12,6 +12,9 @@ def _show(res):
         print("\n  Route (oldest first):")
         for i, h in enumerate(res.data["route"], 1):
             print(f"   {i}. {h['from'] or '?'} -> {h['by'] or '?'} {h['ips']}" + (f"  +{h['delay_s']}s" if h['delay_s'] is not None else ""))
+    for k, v in res.data.items():
+        if isinstance(v, list) and v and k not in ("route", "open", "matches", "urls"):
+            print(f"\n  {k}:"); [print("   -", "  ".join(f"{x}={y}" for x, y in i.items()) if isinstance(i, dict) else i) for i in v]
     for o in res.data.get("open", []): print(f"   open {o['port']:<6}{o['service']:<14}{o['banner']}")
     print("\n  Findings:")
     for f in res.findings: print(f"   [{f.severity:6}] {f.title}" + (f" - {f.detail}" if f.detail else ""))
@@ -47,6 +50,7 @@ def main(argv=None):
     x = al.add_parser("add-webhook"); x.add_argument("url")
     x = al.add_parser("set-email"); x.add_argument("--host", required=True); x.add_argument("--port", type=int, default=587); x.add_argument("--user", default=""); x.add_argument("--sender", required=True); x.add_argument("--to", required=True)
     al.add_parser("list"); al.add_parser("test")
+    from argus.cli_more import register; register(sub)
     grp("audit", "Tamper-evident audit log").add_parser("verify")
     sub.add_parser("serve", help="start the local web GUI").add_argument("--port", type=int, default=8787)
     a = p.parse_args(argv)
@@ -65,6 +69,8 @@ def main(argv=None):
             from argus.eyes.net import scan; res = scan(a.host, a.ports, a.concurrency, a.timeout)
             print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
             return _exit(res, a)
+        from argus.cli_more import handle
+        if a.eye in ("web", "cert", "logs", "config", "jwt", "password", "monitor"): return handle(a)
         if a.eye == "secrets":
             from argus.eyes.secrets import scan as sscan; res = sscan(a.path)
             print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
