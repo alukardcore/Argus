@@ -7,6 +7,7 @@ from argus.eyes.mail import analyze
 from argus.eyes import hash as H
 from argus.eyes.uptime import check
 from argus.eyes.net import scan
+from argus.eyes.secrets import scan as secrets_scan
 from argus.core import scope, audit
 
 TOKEN = secrets.token_urlsafe(24)
@@ -68,6 +69,10 @@ async def net(request: Request):
     need(request); b = await request.json()
     return (await call(scan, b["host"], b.get("ports", "top"))).to_dict()
 
+@app.post("/api/secrets/scan")
+async def secrets_api(request: Request):
+    need(request); return (await call(secrets_scan, (await request.json())["path"])).to_dict()
+
 @app.post("/api/targets")
 async def targets_add(request: Request):
     need(request); b = await request.json()
@@ -122,6 +127,7 @@ const TABS={
   {n:"Verify a folder against a baseline",f:[["dir","Folder path"],["b","Baseline JSON path (from argus hash baseline)"]],go:v=>api("/api/hash/verify",{dir:v.dir,baseline:v.b})}]},
  uptime:{t:"Uptime Eye",a:[{n:"Check a site you own",f:[["url","https://yourdomain.com"]],go:v=>api("/api/uptime/check",{url:v.url})}]},
  net:{t:"Net Eye",a:[{n:"Scan ports (TCP connect, detection only)",f:[["host","Host (must be authorized first)"],["ports","Ports: top, 1-1024, or 22,80,443"]],go:v=>api("/api/net/scan",{host:v.host,ports:v.ports||"top"})}]},
+ secrets:{t:"Secret Eye",a:[{n:"Scan a folder for leaked secrets (values are redacted)",f:[["path","Folder path"]],go:v=>api("/api/secrets/scan",{path:v.path})}]},
  scope:{t:"Scope Guard",a:[{n:"Authorize a target",f:[["host","Domain or IP you own"],["ok","I own this or have written permission","check"]],go:v=>api("/api/targets",{host:v.host,confirm:v.ok})},{n:"List authorized targets",f:[],go:()=>api("/api/targets/list",{})}]}};
 function line(x){return x&&typeof x==="object"?Object.values(x).filter(v=>v!==null&&v!=="").map(v=>Array.isArray(v)?v.join(","):v).join("  ·  "):String(x)}
 function kv(o){const dl=el("dl");for(const[k,v]of Object.entries(o)){dl.append(el("dt",0,k.replace(/_/g," ")),el("dd",0,Array.isArray(v)?(v.length?v.map(line).join("; "):"none"):typeof v==="object"&&v?line(v):String(v??"-")))}return dl}

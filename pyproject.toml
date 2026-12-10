@@ -1,6 +1,6 @@
 [project]
 name = "argus-sec"
-version = "0.3.0"
+version = "0.4.0"
 description = "Argus: a hundred eyes on everything you own."
 requires-python = ">=3.10"
 authors = [{ name = "ALUKARDCORE" }]
