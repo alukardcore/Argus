@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argus</title>
+<style>
+:root{--bg:#eef1f6;--panel:#fff;--panel2:#f4f6fa;--line:#dce2ec;--ink:#14213d;--mute:#5d6b86;--side:#101a2e;--side-ink:#aebad2;--side-hi:#fff;--side-line:#1f2c47;--gold:#f2b134;--btn:#14213d;--btn-ink:#fff;--ok:#16825d;--warn:#b8650d;--bad:#c93434;--info:#5d6b86;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1220;--panel:#141c2e;--panel2:#192339;--line:#24304a;--ink:#e7ecf6;--mute:#93a1bd;--side:#090e19;--side-ink:#8d9bb8;--side-line:#18223a;--btn:#f2b134;--btn-ink:#14213d;--ok:#3fc794;--warn:#e8a04a;--bad:#ff7070;--info:#93a1bd;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1220;--panel:#141c2e;--panel2:#192339;--line:#24304a;--ink:#e7ecf6;--mute:#93a1bd;--side:#090e19;--side-ink:#8d9bb8;--side-line:#18223a;--btn:#f2b134;--btn-ink:#14213d;--ok:#3fc794;--warn:#e8a04a;--bad:#ff7070;--info:#93a1bd;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+h1,h2,h3,.verdict,.brand b{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+aside{position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;background:var(--side);color:var(--side-ink);padding:20px 12px 14px}
+.brand{display:flex;gap:12px;align-items:center;padding:0 10px 18px;margin-bottom:6px;border-bottom:1px solid var(--side-line)}
+.brand svg{width:34px;height:34px;color:var(--gold);flex:none}.brand b{display:block;font-size:23px;line-height:1.1;color:var(--side-hi);font-weight:600}.brand small{display:block;font-size:12px;line-height:1.3;margin-top:3px}
+.grp{font-size:12.5px;padding:16px 10px 6px;color:var(--side-ink);opacity:.75}
+.nav{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;margin:1px 0;border:0;border-radius:8px;background:none;color:var(--side-ink);font:inherit;text-align:left;cursor:pointer}
+.nav svg{width:18px;height:18px;flex:none}.nav:hover{background:rgba(255,255,255,.06);color:var(--side-hi)}
+.nav.on{background:rgba(255,255,255,.09);color:var(--side-hi);box-shadow:inset 3px 0 0 var(--gold)}.nav.on svg{color:var(--gold)}
+.foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--side-line)}
+main{padding:30px clamp(18px,3.4vw,52px) 64px;min-width:0}
+.top{display:flex;gap:14px;align-items:flex-start;margin-bottom:24px}.top h1{margin:0;font-size:31px;line-height:1.2;font-weight:600}.lead{margin:6px 0 0;color:var(--mute);max-width:64ch}
+.menu{display:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:18px;cursor:pointer}
+.work{display:grid;grid-template-columns:minmax(300px,410px) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.panel h2{margin:0;font-size:18px;font-weight:600}.panel .x{margin:4px 0 0;color:var(--mute);font-size:13.5px}.panel form{margin-top:16px}
+.field{margin-bottom:16px}.field>label{display:block;font-weight:600;font-size:13.5px;margin-bottom:6px}.hint{margin-top:5px;color:var(--mute);font-size:12.5px}
+input[type=text],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--ink);font:13.5px/1.45 ui-monospace,"Cascadia Code",Consolas,monospace}
+textarea{min-height:230px;resize:vertical}input[type=file]{width:100%;padding:8px;border:1px dashed var(--line);border-radius:9px;background:var(--panel2);color:var(--ink);font:inherit}
+:is(input,textarea,button,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.check{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--btn);flex:none}.check b{display:block;font-weight:600}.check small{display:block;margin-top:2px;color:var(--mute);font-size:12.5px;line-height:1.4}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border:1px solid transparent;border-radius:9px;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border-color:var(--line)}.btn:disabled{opacity:.65;cursor:progress}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .7s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+.callout{display:flex;gap:12px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px;padding:12px 16px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;background:var(--panel)}
+.sheet{--c:var(--info);position:sticky;top:20px;min-height:300px;padding:22px 24px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px}
+.sheet.ok{--c:var(--ok)}.sheet.warn{--c:var(--warn)}.sheet.bad{--c:var(--bad)}.sheet h3{margin:24px 0 6px;font-size:17px;font-weight:600}.sheet h2{margin:0 0 8px;font-size:21px}
+.vhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}.verdict{font-size:36px;line-height:1.1;color:var(--c);font-weight:600}
+.score b{font-size:24px;font-weight:700}.meter{height:7px;margin:12px 0 4px;border-radius:9px;background:var(--panel2);overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
+.muted{color:var(--mute)}.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 22px;margin:16px 0 0}.kv dt{color:var(--mute)}.kv dd{margin:0;word-break:break-word}
+.f{--c:var(--info);margin:10px 0;padding:6px 0 6px 13px;border-left:3px solid var(--c);display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px}.f.high{--c:var(--bad)}.f.medium{--c:var(--warn)}.f.low{--c:var(--ok)}.sev{color:var(--c);font-weight:700;font-size:13.5px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13.5px}th{text-align:left;font-weight:600;color:var(--mute);padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);word-break:break-word;vertical-align:top}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}.chips li{padding:2px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font-size:13px}
+.tag{padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--c);border:1px solid var(--c)}.tag.ok{--c:var(--ok)}.tag.bad{--c:var(--bad)}
+.mono{font:13px ui-monospace,Consolas,monospace;word-break:break-all}.hv{display:flex;gap:10px;align-items:flex-start}.copy{flex:none;padding:1px 9px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--mute);font:inherit;font-size:12.5px;cursor:pointer}
+.idle{display:grid;justify-items:center;text-align:center;padding:48px 10px;color:var(--mute)}.idle svg{width:52px;height:52px;margin-bottom:12px;color:var(--gold)}.wait{display:flex;gap:12px;align-items:center;padding:40px 4px;color:var(--mute)}
+.sec{margin:26px 0 10px;font-size:19px;font-weight:600}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tile{display:flex;gap:13px;text-align:left;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}.tile:hover{border-color:var(--gold)}.tile svg{width:22px;height:22px;flex:none;margin-top:2px;color:var(--mute)}.tile b{display:block}.tile span{display:block;color:var(--mute);font-size:13.5px;line-height:1.45;margin-top:2px}
+@media(max-width:1120px){.work{grid-template-columns:1fr}.sheet{position:static}}
+@media(max-width:860px){body{grid-template-columns:1fr}aside{position:fixed;z-index:20;inset:0 auto 0 0;width:276px;transform:translateX(-102%);transition:transform .18s}aside.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}.menu{display:block}}
+</style></head><body>
+<aside id="side"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><div><b>Argus</b><small>A hundred eyes on everything you own</small></div></div>
+<nav id="nav" aria-label="Tools"></nav><div class="foot"><button class="nav" id="theme"></button><button class="nav" id="logout"></button></div></aside>
+<main><div class="top"><button class="menu" id="menu" aria-label="Open menu">&#9776;</button><div><h1 id="title"></h1><p class="lead" id="lead"></p></div></div><div id="view"></div></main>
+<script>
+(()=>{
+const T="__TOKEN__",$=id=>document.getElementById(id),cap=s=>s[0].toUpperCase()+s.slice(1),label=k=>k.replace(/_/g," ");
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const I={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z",mail:"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 6l9 7 9-7",
+domain:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",jwt:"M15 7a4 4 0 1 0-3.9 4.9L4 19v3h3v-2h2v-2h2l1.9-1.9A4 4 0 0 0 15 7z",
+uptime:"M3 12h4l3-8 4 16 3-8h4",cert:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",web:"M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
+net:"M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",hash:"M5 9h14M5 15h14M10 4 8 20M16 4l-2 16",secrets:"M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
+sshkeys:"M4 5h16v14H4zM8 10l3 2-3 2M13 15h4",config:"M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4",logs:"M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+scope:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
+theme:"M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z",eye:"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"};
+const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[k]}"/></svg>`;
+async function api(p,b,raw){const r=await fetch(p,{method:"POST",headers:{"x-argus-token":T,"content-type":raw?"application/octet-stream":"application/json"},body:raw?b:JSON.stringify(b)});
+ const j=await r.json().catch(()=>({}));if(r.status===401){location.reload();return new Promise(()=>{})}if(!r.ok)throw new Error(j.detail||r.statusText);return j}
+const run=(eye,...args)=>api("/api/run",{eye,args}),F=(id,l,o={})=>({id,l,...o}),HOST=F("h","Host",{ph:"yourdomain.com",h:"Must be authorized first."}),PATH=(l,ph)=>F("p",l,{ph});
+const TOOLS={
+mail:{t:"Mail Eye",d:"Spot spoofed and phishing emails from their headers. Nothing in the message is opened or fetched.",a:[{n:"Analyze an email",b:"Analyze email",f:[F("src","Email source",{k:"area",ph:"Paste the full message, or just its headers"}),F("live","Run live DNS checks",{k:"check",h:"Re-checks SPF, verifies DKIM and tests DMARC alignment. Needs the dns and dkim extras."})],go:v=>api(v.live?"/api/mail/analyze?live=1":"/api/mail/analyze",v.src,1)}]},
+domain:{t:"Domain Eye",d:"Check a domain's email and DNS security, and find domains that imitate yours.",a:[{n:"Email and DNS security",x:"Looks up SPF, DMARC, DKIM, MTA-STS, CAA and DNSSEC. Needs the dns extra.",b:"Check domain",f:[F("d","Domain",{ph:"yourdomain.com"})],go:v=>run("domain_posture",v.d)},{n:"Lookalike domains",x:"Finds registered domains that imitate yours, such as typos and character swaps.",b:"Find lookalikes",f:[F("d","Domain",{ph:"yourdomain.com"})],go:v=>run("domain_typosquat",v.d)}]},
+jwt:{t:"JWT Eye",d:"Decode a JSON Web Token and flag weak settings. Signatures are never verified or cracked.",a:[{n:"Inspect a token",b:"Inspect token",f:[F("t","Token",{k:"area",ph:"eyJhbGciOi..."})],go:v=>run("jwt",v.t)}]},
+uptime:{t:"Uptime Eye",act:1,d:"Check that a site is up, and see its response time, certificate expiry and security-header grade.",a:[{n:"Check a site",b:"Check site",f:[F("u","Address",{ph:"https://yourdomain.com",h:"Must be authorized first."})],go:v=>api("/api/uptime/check",{url:v.u})}]},
+cert:{t:"Cert Eye",act:1,d:"Inspect TLS certificates for issuer, expiry and self-signed warnings.",a:[{n:"Inspect a certificate",b:"Check certificate",f:[HOST],go:v=>run("cert",v.h)},{n:"Certificate inventory",x:"Expiry dates for every authorized host.",b:"Check all hosts",f:[],go:()=>run("cert_inventory")}]},
+web:{t:"Web Eye",act:1,d:"Audit a site you own for weak cookies, exposed files, mixed content and unprotected third-party scripts.",a:[{n:"Audit a site",b:"Audit site",f:[F("u","Address",{ph:"https://yourdomain.com",h:"Must be authorized first."})],go:v=>run("web",v.u)}]},
+net:{t:"Net Eye",act:1,d:"A polite TCP port scan with banner grabbing. It only detects open ports and never exploits them.",a:[{n:"Scan ports",b:"Start scan",f:[F("host","Host",{ph:"yourdomain.com",h:"Must be authorized first."}),F("ports","Ports",{ph:"top, 1-1024, or 22,80,443",h:"Leave empty to scan the 29 most common ports."})],go:v=>api("/api/net/scan",{host:v.host,ports:v.ports||"top"})}]},
+hash:{t:"Hash Eye",d:"Identify a hash, hash a file, or check a folder for changes against a saved baseline.",a:[{n:"Identify a hash",b:"Identify hash",f:[F("h","Hash",{ph:"5d41402abc4b2a76b9719d911017c592"})],go:v=>api("/api/hash/identify",{hash:v.h})},{n:"Hash a file",x:"Files up to 100 MB. Use the command line for larger ones.",b:"Hash file",f:[F("file","File",{k:"file"})],go:async v=>api("/api/hash/file",await v.file.arrayBuffer(),1)},{n:"Check a folder for changes",x:"Create the baseline first with: argus hash baseline FOLDER",b:"Check folder",f:[F("dir","Folder path",{ph:"C:\\Users\\you\\site"}),F("b","Baseline file",{ph:"argus-baseline.json"})],go:v=>api("/api/hash/verify",{dir:v.dir,baseline:v.b})}]},
+secrets:{t:"Secret Eye",d:"Find leaked API keys, tokens and passwords in a folder. Values are redacted in the results.",a:[{n:"Scan a folder",b:"Scan folder",f:[F("path","Folder path",{ph:"C:\\Users\\you\\project"})],go:v=>api("/api/secrets/scan",{path:v.path})}]},
+sshkeys:{t:"SSH Keys",d:"Audit an authorized_keys file for weak, obsolete or duplicate keys.",a:[{n:"Audit a key file",b:"Audit keys",f:[PATH("File path","~/.ssh/authorized_keys")],go:v=>run("sshkeys",v.p)}]},
+config:{t:"Config Eye",d:"Check an sshd_config or nginx.conf file against hardening baselines.",a:[{n:"Audit a config file",b:"Audit config",f:[PATH("File path","/etc/ssh/sshd_config")],go:v=>run("config",v.p)}]},
+logs:{t:"Log Eye",d:"Detect brute force, password spraying and scanning in SSH and web access logs.",a:[{n:"Analyze a log file",b:"Analyze log",f:[PATH("File path","/var/log/auth.log")],go:v=>run("logs",v.p)}]},
+scope:{t:"Scope Guard",auto:1,d:"Choose which hosts Argus may scan. Uptime, Cert, Web and Net Eye refuse everything else.",a:[{n:"Authorize a host",b:"Authorize host",f:[F("host","Domain or IP address",{ph:"yourdomain.com"}),F("ok","I own this host or have written permission to test it",{k:"check"})],go:v=>api("/api/targets",{host:v.host,confirm:v.ok})},{n:"Authorized hosts",x:"Subdomains of an authorized host are allowed too.",b:"Refresh list",f:[],go:()=>api("/api/targets/list",{})}]}};
+const GROUPS=[["Email and identity",["mail","domain","jwt"]],["Network and web",["uptime","cert","web","net"]],["Files and code",["hash","secrets","sshkeys","config","logs"]],["Settings",["scope"]]];
+const tone=v=>({clean:"ok","low risk":"ok",strong:"ok",fair:"warn",suspicious:"warn",weak:"bad","very weak":"bad","likely malicious":"bad"}[v]||"info");
+function copyBtn(s){const b=el("button","copy","Copy");b.type="button";b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1300)}catch(e){}};return b}
+function val(v){if(v===null||v===undefined||v==="")return el("span","muted","none");
+ if(typeof v==="boolean")return el("span","tag "+(v?"ok":"bad"),v?"Yes":"No");
+ if(Array.isArray(v))return !v.length?el("span","muted","none"):v.every(x=>x&&typeof x==="object"&&!Array.isArray(x))?table(v):chips(v);
+ if(typeof v==="object")return kv(v);const s=String(v);
+ if(/^[0-9a-f]{32,}$/i.test(s)){const w=el("span","hv");w.append(el("span","mono",s),copyBtn(s));return w}return el("span",0,s)}
+const chips=a=>{const u=el("ul","chips");a.forEach(x=>u.append(el("li",0,typeof x==="object"?JSON.stringify(x):String(x))));return u};
+function kv(o){const d=el("dl","kv");for(const[k,v]of Object.entries(o)){const dd=el("dd");dd.append(val(v));d.append(el("dt",0,cap(label(k))),dd)}return d}
+function table(rows){const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))],w=el("div","tw"),t=el("table"),h=el("tr");cols.forEach(c=>h.append(el("th",0,cap(label(c)))));t.append(h);
+ rows.forEach(r=>{const tr=el("tr");cols.forEach(c=>{const td=el("td");td.append(val(r[c]));tr.append(td)});t.append(tr)});w.append(t);return w}
+function idle(){const o=$("res");o.className="sheet";o.innerHTML='<div class="idle">'+ic("eye")+'<b>Nothing to show yet</b><span>Fill in the form and select the button. Results appear here.</span></div>'}
+function show(d){const o=$("res");o.replaceChildren();
+ if(d.findings&&d.verdict){o.className="sheet "+tone(d.verdict);const h=el("div","vhead"),s=el("div","score"),m=el("div","meter"),i=el("i");
+  s.append(el("b",0,String(d.score)),el("span","muted"," of 100 risk"));h.append(el("div","verdict",cap(d.verdict)),s);i.style.width=Math.max(2,d.score)+"%";m.append(i);o.append(h,m,kv(d.summary),el("h3",0,"Findings"+(d.findings.length?" ("+d.findings.length+")":"")));
+  if(!d.findings.length)o.append(el("p","muted","No issues found."));
+  d.findings.forEach(f=>{const r=el("div","f "+f.severity),t=el("div");t.append(el("b",0,f.title));if(f.detail)t.append(el("div","muted",f.detail));r.append(el("div","sev",cap(f.severity)),t);o.append(r)});
+  for(const[k,v]of Object.entries(d.data||{})){if(v===null||(typeof v==="object"&&!Object.keys(v).length))continue;o.append(el("h3",0,cap(label(k))),val(v))}}
+ else{o.className="sheet";o.append(el("h2",0,"Result"),kv(d))}}
+function fail(m){const o=$("res"),x=/'([^']+)' is not authorized/.exec(m);o.className="sheet bad";o.replaceChildren();
+ if(x){o.append(el("h2",0,"This host isn't authorized yet"),el("p","muted","Argus only runs active checks on hosts you have confirmed you own or have permission to test."));const b=el("button","btn","Authorize "+x[1]);b.onclick=()=>openTool("scope",{host:x[1]});o.append(b)}
+ else o.append(el("h2",0,"That didn't work"),el("p",0,m))}
+let pre={};const openTool=(k,p)=>{pre=p||{};location.hash.slice(1)===k?render(k):location.hash=k};
+function render(k){k=TOOLS[k]?k:"home";const V=$("view"),t=TOOLS[k],p=pre;pre={};V.replaceChildren();$("side").classList.remove("open");
+ document.querySelectorAll("#nav .nav").forEach(b=>{b.classList.toggle("on",b.dataset.k===k);b.toggleAttribute("aria-current",b.dataset.k===k)});
+ if(k==="home"){$("title").textContent="Overview";$("lead").textContent="Pick a tool on the left, or start with one of these.";
+  const c=el("div","callout");c.append(el("span",0,"Active tools (Uptime, Cert, Web and Net Eye) only run on hosts you have authorized."));const b=el("button","btn ghost","Authorize a host");b.onclick=()=>openTool("scope");c.append(b);V.append(c);
+  GROUPS.forEach(([g,ks])=>{V.append(el("h2","sec",g));const d=el("div","tiles");ks.forEach(x=>{const b=el("button","tile");b.innerHTML=ic(x);const s=el("div");s.append(el("b",0,TOOLS[x].t),el("span",0,TOOLS[x].d));b.append(s);b.onclick=()=>openTool(x);d.append(b)});V.append(d)});return}
+ $("title").textContent=t.t;$("lead").textContent=t.d;
+ if(t.act){const c=el("div","callout");c.append(el("span",0,"This tool only runs on hosts you have authorized in Scope Guard."));const b=el("button","btn ghost","Manage hosts");b.onclick=()=>openTool("scope");c.append(b);V.append(c)}
+ const w=el("div","work"),L=el("section"),R=el("section","sheet");R.id="res";R.setAttribute("aria-live","polite");w.append(L,R);V.append(w);idle();
+ t.a.forEach((a,ai)=>{const P=el("div","panel"),fm=el("form"),ins={};P.append(el("h2",0,a.n));if(a.x)P.append(el("p","x",a.x));
+  const go=async()=>{const v={};for(const f of a.f){const i=ins[f.id];v[f.id]=i.type==="file"?i.files[0]:i.type==="checkbox"?i.checked:i.value.trim()}
+   b.disabled=true;b.prepend(el("span","spin"));R.className="sheet";R.innerHTML='<div class="wait"><span class="spin"></span>Working on it...</div>';
+   try{if(a.f.some(f=>f.k==="file")&&!v.file)throw new Error("Choose a file first.");show(await a.go(v))}catch(e){fail(e.message)}b.disabled=false;b.querySelector(".spin")?.remove()};
+  a.f.forEach(f=>{const d=el("div","field"),id=`f_${ai}_${f.id}`;let i;
+   if(f.k==="check"){const l=el("label","check"),s=el("span");i=el("input");i.type="checkbox";s.append(el("b",0,f.l));if(f.h)s.append(el("small",0,f.h));l.append(i,s);d.append(l)}
+   else{const l=el("label",0,f.l);l.htmlFor=id;i=f.k==="area"?el("textarea"):el("input");if(!f.k)i.type="text";if(f.k==="file")i.type="file";i.placeholder=f.ph||"";d.append(l,i);if(f.h)d.append(el("div","hint",f.h))}
+   i.id=id;i.spellcheck=false;i.autocomplete="off";if(p[f.id]&&i.type==="text")i.value=p[f.id];ins[f.id]=i;if(!f.k)i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};fm.append(d)});
+  const b=el("button","btn",a.b||"Run");b.type="button";b.onclick=go;fm.append(b);P.append(fm);L.append(P);
+  if(p.host&&ins.ok){ins.host.value=p.host;setTimeout(()=>ins.ok.focus(),0)}});
+ if(t.auto!==undefined)t.a[t.auto].go({}).then(show).catch(()=>{})}
+const nav=$("nav"),mk=(k,txt,fn,cls)=>{const b=el("button","nav");b.innerHTML=ic(k);b.append(el("span",0,txt));if(cls)b.dataset.k=cls;b.onclick=fn;return b};
+nav.append(mk("home","Overview",()=>openTool("home"),"home"));
+GROUPS.forEach(([g,ks])=>{nav.append(el("div","grp",g));ks.forEach(k=>nav.append(mk(k,TOOLS[k].t,()=>openTool(k),k)))});
+let mode="auto";try{mode=localStorage.getItem("argus-theme")||"auto"}catch(e){}
+const theme=()=>{const r=document.documentElement;mode==="auto"?r.removeAttribute("data-theme"):r.dataset.theme=mode;$("theme").lastChild.textContent="Theme: "+cap(mode)};
+$("theme").innerHTML=ic("theme");$("theme").append(el("span"));$("theme").onclick=()=>{mode={auto:"light",light:"dark",dark:"auto"}[mode];try{localStorage.setItem("argus-theme",mode)}catch(e){}theme()};theme();
+$("logout").innerHTML=ic("out");$("logout").append(el("span",0,"Log out"));$("logout").onclick=async()=>{try{await api("/api/logout",{})}catch(e){}location.reload()};
+$("menu").onclick=()=>$("side").classList.toggle("open");
+window.onhashchange=()=>render(location.hash.slice(1));render(location.hash.slice(1));
+})();
+</script></body></html>

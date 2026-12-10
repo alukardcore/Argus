@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Log in to Argus</title>
+<style>
+:root{--bg:#101a2e;--panel:#fff;--ink:#14213d;--mute:#5d6b86;--line:#dce2ec;--gold:#f2b134;--bad:#c93434}
+@media(prefers-color-scheme:dark){:root{--bg:#090e19;--panel:#141c2e;--ink:#e7ecf6;--mute:#93a1bd;--line:#24304a;--bad:#ff7070}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+form{width:min(380px,92vw);padding:32px;border-radius:14px;background:var(--panel);border-top:5px solid var(--gold)}
+svg{width:40px;height:40px;color:var(--gold);stroke:var(--ink)}h1{margin:8px 0 2px;font:600 30px "Iowan Old Style","Palatino Linotype",Georgia,serif}p{margin:0 0 22px;color:var(--mute)}
+label{display:block;font-weight:600;font-size:13.5px;margin-bottom:6px}input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;font:inherit}
+button{width:100%;margin-top:16px;padding:11px;border:0;border-radius:9px;background:var(--ink);color:var(--panel);font:inherit;font-weight:600;cursor:pointer}
+:is(input,button):focus-visible{outline:2px solid var(--gold);outline-offset:2px}#e{min-height:1.5em;margin-top:10px;color:var(--bad)}
+</style></head><body>
+<form id="f"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+<h1>Argus</h1><p>A hundred eyes on everything you own.</p><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" autofocus><button>Log in</button><div id="e" role="alert"></div></form>
+<script>document.getElementById("f").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:document.getElementById("p").value})});
+if(r.ok)location.reload();else document.getElementById("e").textContent=(await r.json().catch(()=>({}))).detail||"Login failed."}</script></body></html>
