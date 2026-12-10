@@ -1,12 +1,17 @@
 [project]
 name = "argus-sec"
-version = "0.5.0"
+version = "0.6.0"
 description = "Argus: a hundred eyes on everything you own."
 requires-python = ">=3.10"
 authors = [{ name = "ALUKARDCORE" }]
 dependencies = []
 [project.optional-dependencies]
 web = ["fastapi>=0.110", "uvicorn>=0.29"]
+dns = ["dnspython>=2.4"]
+dkim = ["dkimpy>=1.1", "dnspython>=2.4"]
+vault = ["cryptography>=42"]
+password = ["zxcvbn>=4.4"]
+all = ["fastapi>=0.110", "uvicorn>=0.29", "dnspython>=2.4", "dkimpy>=1.1", "cryptography>=42", "zxcvbn>=4.4"]
 [project.scripts]
 argus = "argus.cli:main"
 [tool.setuptools.packages.find]

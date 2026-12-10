@@ -40,3 +40,13 @@ def loop():
     while True:
         for l in run_due(): print(time.strftime("%H:%M:%S"), l, flush=True)
         time.sleep(1)
+
+def install_instructions(apply=False):
+    import os, subprocess, sys
+    py = sys.executable
+    if os.name == "nt":
+        cmd = ["schtasks", "/Create", "/SC", "MINUTE", "/MO", "1", "/TN", "Argus Monitor", "/TR", f'"{py}" -m argus.cli monitor run --once', "/F"]
+        if apply: subprocess.run(cmd, check=True); return "Scheduled task 'Argus Monitor' created (runs every minute; each monitor still follows its own interval). Remove: schtasks /Delete /TN \"Argus Monitor\" /F"
+        return "Run this in a terminal (or add --apply):\n  " + " ".join(f'"{c}"' if " " in c else c for c in cmd)
+    return (f"Add this line with `crontab -e`:\n  * * * * * {py} -m argus.cli monitor run --once >> ~/.argus/monitor.log 2>&1\n"
+            f"Or run `argus monitor run` under systemd / tmux.")

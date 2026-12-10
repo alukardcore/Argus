@@ -7,7 +7,7 @@ def _show(res):
     print(f"\n{res.eye.upper()}: {res.verdict.upper()} (risk {res.score}/100)")
     for k, v in res.summary.items(): print(f"  {k:12} {v if v not in (None, '') else '-'}")
     for k, v in res.data.items():
-        if k in ("tls", "authentication") and v: print(f"  {k:12} {v}")
+        if k in ("tls", "authentication", "live") and v: print(f"  {k:12} {v}")
     if res.eye == "mail":
         print("\n  Route (oldest first):")
         for i, h in enumerate(res.data["route"], 1):
@@ -35,7 +35,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="argus", description="Argus: a hundred eyes on everything you own.")
     sub = p.add_subparsers(dest="eye", required=True)
     def grp(name, help): return sub.add_parser(name, help=help).add_subparsers(dest="action", required=True)
-    m = grp("mail", "Mail Eye: email analysis").add_parser("analyze"); m.add_argument("file"); m.add_argument("--json", action="store_true"); m.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
+    m = grp("mail", "Mail Eye: email analysis").add_parser("analyze"); m.add_argument("file"); m.add_argument("--live", action="store_true", help="DNS checks: SPF re-evaluation, DKIM, DMARC alignment"); m.add_argument("--json", action="store_true"); m.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
     h = grp("hash", "Hash Eye: hashing and file integrity")
     x = h.add_parser("file"); x.add_argument("path"); x.add_argument("--algo", default="sha256", choices=H.ALGOS)
     x = h.add_parser("check"); x.add_argument("path"); x.add_argument("expected"); x.add_argument("--algo")
@@ -45,20 +45,20 @@ def main(argv=None):
     u = grp("uptime", "Uptime Eye: HTTP/TLS/header check").add_parser("check"); u.add_argument("url"); u.add_argument("--json", action="store_true"); u.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
     t = grp("target", "Scope Guard: authorized targets"); t.add_parser("add").add_argument("host"); t.add_parser("list")
     x = grp("net", "Net Eye: port scanner").add_parser("scan"); x.add_argument("host"); x.add_argument("--ports", default="top", help="top | 1-1024 | 22,80,443"); x.add_argument("--concurrency", type=int, default=100); x.add_argument("--timeout", type=float, default=1.0); x.add_argument("--json", action="store_true"); x.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
-    x = grp("secrets", "Secret Eye: find leaked credentials").add_parser("scan"); x.add_argument("path"); x.add_argument("--json", action="store_true"); x.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
+    x = grp("secrets", "Secret Eye: find leaked credentials").add_parser("scan"); x.add_argument("path"); x.add_argument("--history", action="store_true", help="scan every commit in git history"); x.add_argument("--json", action="store_true"); x.add_argument("--alert", action="store_true", help="send configured alerts if suspicious")
     al = grp("alert", "Alert channels")
     x = al.add_parser("add-webhook"); x.add_argument("url")
     x = al.add_parser("set-email"); x.add_argument("--host", required=True); x.add_argument("--port", type=int, default=587); x.add_argument("--user", default=""); x.add_argument("--sender", required=True); x.add_argument("--to", required=True)
     al.add_parser("list"); al.add_parser("test")
     from argus.cli_more import register; register(sub)
     grp("audit", "Tamper-evident audit log").add_parser("verify")
-    sub.add_parser("serve", help="start the local web GUI").add_argument("--port", type=int, default=8787)
+    sv = sub.add_parser("serve", help="start the local web GUI"); sv.add_argument("--port", type=int, default=8787); sv.add_argument("--reset-password", action="store_true")
     a = p.parse_args(argv)
     try:
         if a.eye == "serve":
-            from argus.api.server import run; return run(a.port)
+            from argus.api.server import run; return run(a.port, a.reset_password)
         if a.eye == "mail":
-            res = analyze(sys.stdin.buffer.read() if a.file == "-" else open(a.file, "rb").read())
+            res = analyze(sys.stdin.buffer.read() if a.file == "-" else open(a.file, "rb").read(), live=a.live)
             print(json.dumps(res.to_dict(), indent=2, default=str)) if a.json else _show(res)
             return _exit(res, a)
         if a.eye == "uptime":
@@ -70,9 +70,9 @@ def main(argv=None):
             print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
             return _exit(res, a)
         from argus.cli_more import handle
-        if a.eye in ("web", "cert", "logs", "config", "jwt", "password", "monitor"): return handle(a)
+        if a.eye in ("web", "cert", "logs", "config", "jwt", "password", "monitor", "domain", "sshkeys", "vault"): return handle(a)
         if a.eye == "secrets":
-            from argus.eyes.secrets import scan as sscan; res = sscan(a.path)
+            from argus.eyes.secrets import scan as sscan, scan_history; res = scan_history(a.path) if a.history else sscan(a.path)
             print(json.dumps(res.to_dict(), indent=2)) if a.json else _show(res)
             return _exit(res, a)
         if a.eye == "alert":
@@ -108,7 +108,7 @@ def main(argv=None):
         return 0
     except PermissionError as e:
         print(f"Refused: {e}", file=sys.stderr); return 2
-    except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as e:
+    except (FileNotFoundError, NotADirectoryError, ValueError, OSError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr); return 2
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
-"""Local API + web GUI. Binds to 127.0.0.1 only; every API call needs the startup token."""
+"""Local API + web GUI. Binds to 127.0.0.1 only; password login, session cookie (HttpOnly, SameSite=Strict) plus per-session header token on every API call."""
 import secrets, hashlib, json
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from argus.api import auth
 from fastapi.concurrency import run_in_threadpool
 from argus.eyes.mail import analyze
 from argus.eyes import hash as H
@@ -10,7 +11,6 @@ from argus.eyes.net import scan
 from argus.eyes.secrets import scan as secrets_scan
 from argus.core import scope, audit
 
-TOKEN = secrets.token_urlsafe(24)
 MAX_BYTES = 5_000_000
 app = FastAPI(title="Argus", docs_url=None, redoc_url=None)
 
@@ -22,26 +22,49 @@ async def headers(request: Request, call_next):
     resp.headers["Referrer-Policy"] = "no-referrer"
     return resp
 
+LOGIN = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argus login</title>
+<style>:root{color-scheme:dark light}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#10161d;color:#e6ebf0;font:15px "Segoe UI",system-ui,sans-serif}
+form{background:#18212b;border:1px solid #2a3745;border-radius:10px;padding:28px;width:min(340px,90vw)}h1{margin:0 0 4px;font:600 26px Georgia,serif}p{margin:0 0 14px;color:#8fa1b3}
+input{width:100%;padding:9px;border-radius:6px;border:1px solid #2a3745;background:#10161d;color:inherit}button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:6px;background:#8ab4ff;color:#0b1220;font-weight:600;cursor:pointer}
+#e{color:#ff7b72;min-height:1.4em;margin-top:8px}:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}</style></head><body>
+<form id="f"><h1>Argus</h1><p>A hundred eyes on everything you own.</p><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" autofocus><button>Log in</button><div id="e" role="alert"></div></form>
+<script>document.getElementById("f").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:document.getElementById("p").value})});
+if(r.ok)location.reload();else document.getElementById("e").textContent=(await r.json().catch(()=>({}))).detail||"Login failed"}</script></body></html>"""
+
 @app.get("/", response_class=HTMLResponse)
-def index(token: str = ""):
-    if not secrets.compare_digest(token, TOKEN):
-        raise HTTPException(401, "Open the full URL printed in the terminal (it includes the access token).")
-    return PAGE.replace("__TOKEN__", TOKEN)
+def index(request: Request):
+    t = request.cookies.get("argus_session")
+    return PAGE.replace("__TOKEN__", t) if auth.valid(t) else LOGIN
+
+@app.post("/api/login")
+async def login(request: Request):
+    ip = request.client.host if request.client else "?"
+    if not auth.has_password(): raise HTTPException(400, "No password set yet. Run `argus serve` in a terminal first.")
+    if auth.throttled(ip): raise HTTPException(429, "Too many attempts. Wait a minute.")
+    if not await run_in_threadpool(auth.check_password, (await request.json()).get("password", "")):
+        auth.fail(ip); audit.record("gui.login_failed"); raise HTTPException(401, "Wrong password")
+    t = auth.new_session(); audit.record("gui.login")
+    r = JSONResponse({"ok": True}); r.set_cookie("argus_session", t, httponly=True, samesite="strict", max_age=8 * 3600, path="/"); return r
+
+@app.post("/api/logout")
+async def logout(request: Request):
+    need(request); auth.SESSIONS.pop(request.cookies.get("argus_session"), None)
+    r = JSONResponse({"ok": True}); r.delete_cookie("argus_session"); return r
 
 def need(request):
-    if not secrets.compare_digest(request.headers.get("x-argus-token", ""), TOKEN):
-        raise HTTPException(401, "Bad token")
+    c = request.cookies.get("argus_session")
+    if not auth.valid(c) or not secrets.compare_digest(request.headers.get("x-argus-token", ""), c): raise HTTPException(401, "Please log in again.")
 
 async def call(fn, *a):
     try: return await run_in_threadpool(fn, *a)
     except PermissionError as e: raise HTTPException(403, str(e))
-    except (OSError, ValueError, KeyError) as e: raise HTTPException(400, str(e))
+    except (OSError, ValueError, KeyError, RuntimeError) as e: raise HTTPException(400, str(e))
 
 @app.post("/api/mail/analyze")
 async def mail_analyze(request: Request):
     need(request); raw = await request.body()
     if not raw.strip() or len(raw) > MAX_BYTES: raise HTTPException(400, "Paste headers or a message (max 5 MB).")
-    return analyze(raw).to_dict()
+    return (await call(analyze, raw, request.query_params.get("live") == "1")).to_dict()
 
 @app.post("/api/hash/identify")
 async def hash_identify(request: Request):
@@ -78,7 +101,8 @@ def _runners():
     if not RUN:
         from argus.eyes.web import scan as w; from argus.eyes.cert import check as c, inventory as i
         from argus.eyes.logs import analyze as l; from argus.eyes.config import audit_file as f; from argus.eyes.jwt import inspect as j
-        RUN.update(web=w, cert=c, cert_inventory=i, logs=l, config=f, jwt=j)
+        from argus.eyes.domain import posture as dp, typosquat as dt; from argus.eyes.sshkeys import audit_file as sk
+        RUN.update(domain_posture=dp, domain_typosquat=dt, sshkeys=sk, web=w, cert=c, cert_inventory=i, logs=l, config=f, jwt=j)
     return RUN
 
 @app.post("/api/run")
@@ -97,9 +121,15 @@ async def targets_add(request: Request):
 async def targets_list(request: Request):
     need(request); return {"authorized": scope.targets()}
 
-def run(port=8787):
-    import uvicorn
-    print(f"\nArgus is running. Open:\n  http://127.0.0.1:{port}/?token={TOKEN}\n")
+def run(port=8787, reset=False):
+    import getpass, uvicorn
+    while reset or not auth.has_password():
+        try:
+            p1 = getpass.getpass("Choose a password for the Argus web GUI (10+ characters): ")
+            if p1 != getpass.getpass("Repeat it: "): print("Passwords differ."); continue
+            auth.set_password(p1); break
+        except ValueError as e: print(e)
+    print(f"\nArgus is running at http://127.0.0.1:{port}/  (local only; log in with your GUI password)\n")
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -134,13 +164,15 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==u
 async function api(p,b,raw){const r=await fetch(p,{method:"POST",headers:{"x-argus-token":T,"content-type":raw?"application/octet-stream":"application/json"},body:raw?b:JSON.stringify(b)});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j}
 const TABS={
- mail:{t:"Mail Eye",a:[{n:"Analyze an email",f:[["src","Paste headers or full source","area"]],go:v=>api("/api/mail/analyze",v.src,1)}]},
+ mail:{t:"Mail Eye",a:[{n:"Analyze an email",f:[["src","Paste headers or full source","area"],["live","Live DNS checks: SPF, DKIM, DMARC (needs dnspython)","check"]],go:v=>api(v.live?"/api/mail/analyze?live=1":"/api/mail/analyze",v.src,1)}]},
  hash:{t:"Hash Eye",a:[
   {n:"Identify a hash",f:[["h","Hash string"]],go:v=>api("/api/hash/identify",{hash:v.h})},
   {n:"Hash a file",f:[["file","Choose a file (max 100 MB)","file"]],go:async v=>api("/api/hash/file",await v.file.arrayBuffer(),1)},
   {n:"Verify a folder against a baseline",f:[["dir","Folder path"],["b","Baseline JSON path (from argus hash baseline)"]],go:v=>api("/api/hash/verify",{dir:v.dir,baseline:v.b})}]},
  uptime:{t:"Uptime Eye",a:[{n:"Check a site you own",f:[["url","https://yourdomain.com"]],go:v=>api("/api/uptime/check",{url:v.url})}]},
  net:{t:"Net Eye",a:[{n:"Scan ports (TCP connect, detection only)",f:[["host","Host (must be authorized first)"],["ports","Ports: top, 1-1024, or 22,80,443"]],go:v=>api("/api/net/scan",{host:v.host,ports:v.ports||"top"})}]},
+ domain:{t:"Domain Eye",a:[{n:"Email and DNS security posture (needs dnspython)",f:[["d","yourdomain.com"]],go:v=>api("/api/run",{eye:"domain_posture",args:[v.d]})},{n:"Find lookalike domains",f:[["d","yourdomain.com"]],go:v=>api("/api/run",{eye:"domain_typosquat",args:[v.d]})}]},
+ sshkeys:{t:"SSH Keys",a:[{n:"Audit an authorized_keys file",f:[["p","File path"]],go:v=>api("/api/run",{eye:"sshkeys",args:[v.p]})}]},
  web:{t:"Web Eye",a:[{n:"Audit a site you own",f:[["u","https://yourdomain.com"]],go:v=>api("/api/run",{eye:"web",args:[v.u]})}]},
  cert:{t:"Cert Eye",a:[{n:"Inspect a certificate",f:[["h","Host (authorized)"]],go:v=>api("/api/run",{eye:"cert",args:[v.h]})},{n:"Inventory of all authorized targets",f:[],go:()=>api("/api/run",{eye:"cert_inventory",args:[]})}]},
  logs:{t:"Log Eye",a:[{n:"Analyze an SSH or web access log",f:[["p","Log file path"]],go:v=>api("/api/run",{eye:"logs",args:[v.p]})}]},
@@ -164,5 +196,5 @@ function tab(k){document.querySelectorAll("nav button").forEach(b=>b.classList.t
   const b=el("button",0,"Run"),e=el("span","err");b.onclick=async()=>{e.textContent="";const v={};for(const[id,i]of Object.entries(ins))v[id]=i.type==="file"?i.files[0]:i.type==="checkbox"?i.checked:i.value;
    try{if(ins.file&&!v.file)throw new Error("Choose a file first");b.disabled=true;show(await a.go(v))}catch(x){e.textContent=" "+x.message}b.disabled=false};
   p.append(b,e);F.append(p)})}
-Object.entries(TABS).forEach(([k,v])=>{const b=el("button",0,v.t);b.dataset.k=k;b.onclick=()=>tab(k);$("nav").append(b)});tab("mail");
+Object.entries(TABS).forEach(([k,v])=>{const b=el("button",0,v.t);b.dataset.k=k;b.onclick=()=>tab(k);$("nav").append(b)});const lo=el("button",0,"Log out");lo.onclick=async()=>{try{await api("/api/logout",{})}catch(e){}location.reload()};$("nav").append(lo);tab("mail");
 </script></body></html>"""

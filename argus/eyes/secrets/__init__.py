@@ -42,7 +42,29 @@ def scan(path, max_bytes=1_000_000) -> Result:
                     hits.append((os.path.relpath(p, path), i, "Hardcoded secret", _red(g.group(1))))
     r = Result(eye="secrets")
     for f, i, name, pv in hits[:50]:
-        r.findings.append(Finding("high", f"{name} in {f}:{i}", f"Value starts {pv}. Rotate it if real, then remove it from history.", 25))
+        r.findings.append(Finding("high", f"{name} in {f}:{i}", f"Value starts {pv}. Rotate it if real, then remove it from history.", 30))
     r.summary = {"path": path, "files_scanned": files, "secrets_found": len(hits)}
     r.data = {"matches": [{"file": f, "line": i, "rule": n, "preview": pv} for f, i, n, pv in hits[:200]]}
     return r.finish()
+
+def scan_history(repo) -> Result:
+    """Scan every added line in every commit of a git repo. Secrets deleted later are still in history."""
+    import subprocess
+    audit.record("secrets.history", repo=repo)
+    try: p = subprocess.Popen(["git", "-C", repo, "log", "--all", "-p", "-U0", "--no-color", "--format=commit %H"], stdout=subprocess.PIPE, text=True, errors="replace")
+    except FileNotFoundError: raise ValueError("git is not installed")
+    rules = {k: re.compile(v) for k, v in RULES.items()}; seen, hits, commit, fname, count = set(), [], "?", "?", 0
+    for line in p.stdout:
+        if line.startswith("commit "): commit, count = line[7:19], count + 1
+        elif line.startswith("+++ "): fname = line[6:].strip()
+        elif line.startswith("+") and "argus:ignore" not in line:
+            t = line[1:]; found = [(n, m.group(0)) for n, rx in rules.items() if (m := rx.search(t))]
+            g = GENERIC.search(t)
+            if g and not PLACEHOLDER.search(g.group(1)) and entropy(g.group(1)) > 3.0: found.append(("Hardcoded secret", g.group(1)))
+            for n, v in found:
+                if (n, v) not in seen: seen.add((n, v)); hits.append((commit, fname, n, _red(v)))
+    if p.wait() != 0: raise ValueError("not a git repository")
+    r = Result(eye="secrets")
+    for c, f, n, pv in hits[:50]: r.findings.append(Finding("high", f"{n} in commit {c} ({f})", f"Starts {pv}. Still recoverable from history: rotate it.", 30))
+    r.summary = {"repo": repo, "commits_scanned": count, "secrets_found": len(hits)}
+    r.data = {"matches": [{"commit": c, "file": f, "rule": n, "preview": pv} for c, f, n, pv in hits[:200]]}; return r.finish()

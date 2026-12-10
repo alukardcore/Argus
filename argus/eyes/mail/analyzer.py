@@ -39,7 +39,7 @@ def _is_public(ip):
     except ValueError:
         return False
 
-def analyze(raw: bytes) -> Result:
+def analyze(raw: bytes, live: bool = False) -> Result:
     msg = email.message_from_bytes(raw, policy=policy.default)
     r, F = Result(eye="mail"), []
     add = lambda *a, **k: F.append(Finding(*a, **k))
@@ -118,10 +118,15 @@ def analyze(raw: bytes) -> Result:
         if re.search(r"\.(exe|scr|js|vbs|bat|cmd|iso|lnk|docm|xlsm)$", fn, re.I):
             add("high", "Risky attachment type", fn, 25)
 
+    ld = {}
+    if live:
+        from .live import live_checks
+        lf, ld = live_checks(raw, origin, fd, rpd); F.extend(lf)
     defang = lambda u: u.replace("http", "hxxp").replace(".", "[.]")
     r.summary = {"from": from_h, "to": hdr("To"), "subject": hdr("Subject"), "date": hdr("Date"),
                  "return_path": rp, "reply_to": reply, "message_id": mid, "origin_ip": origin}
     r.data = {"authentication": auth, "attachments": atts, "urls": [defang(u) for u in urls],
               "route": [{**h, "time": h["time"].isoformat() if h["time"] else None} for h in hops]}
+    if live: r.data['live'] = ld
     r.findings = F
     return r.finish()
